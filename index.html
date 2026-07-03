@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mars Odyssey: The Hope Case</title>
+    <!-- Tailwind CSS for elegant Sci-Fi interface styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* Custom scrollbar for dialouge and UI elements */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(30, 10, 5, 0.3);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(239, 68, 68, 0.5);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-[#0b0302] text-white overflow-hidden w-screen h-screen flex flex-col items-center justify-center">
+
+    
+    <!-- Outer game container supporting responsive sizing -->
+    <div id="game-container" class="relative w-full h-full max-w-[1024px] max-h-[768px] bg-black md:rounded-2xl overflow-hidden shadow-2xl border border-red-950/40 flex flex-col">
+        
+        <!-- Header HUD -->
+        <header class="absolute top-0 left-0 right-0 z-20 p-4 flex justify-between items-center pointer-events-none">
+            <!-- Left Info Panel -->
+            <div class="bg-[#1a0805]/80 backdrop-blur-md px-4 py-2 rounded-xl border border-red-900/40 pointer-events-auto flex items-center space-x-3">
+                <div class="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                <div>
+                    <h1 class="text-xs font-orbitron tracking-widest text-red-400 font-bold uppercase">ARES-V OUTPOST</h1>
+                    <p id="hud-status" class="text-[10px] text-gray-400">Atmosphere: Hazardous</p>
+                </div>
+            </div>
+
+            <!-- Right Controls/Menu Panel -->
+            <div class="flex space-x-2 pointer-events-auto">
+                <button id="btn-audio" class="bg-[#1a0805]/80 hover:bg-red-950/60 backdrop-blur-md p-2 rounded-lg border border-red-900/40 text-red-400 transition-colors" title="Toggle Sound">
+                    <svg id="svg-audio-on" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                    <svg id="svg-audio-off" class="h-5 w-5 hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+                </button>
+                <button id="btn-restart" class="bg-[#1a0805]/80 hover:bg-red-950/60 backdrop-blur-md p-2 rounded-lg border border-red-900/40 text-red-400 transition-colors" title="Restart Game">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Dynamic Game Canvas Container -->
+        <div class="relative flex-1 w-full h-full">
+            <canvas id="gameCanvas" class="absolute inset-0 w-full h-full block bg-[#0b0302]"></canvas>
+            
+            
+            <!-- Overlay: Cinematic Landing Sequence Screen -->
+            <div id="screen-landing" class="absolute inset-0 bg-black/90 flex flex-col justify-between p-8 z-30 transition-opacity duration-1000">
+                <div class="max-w-xl mx-auto mt-16 text-center space-y-4">
+                    <span class="text-xs tracking-[0.3em] text-red-500 uppercase font-orbitron font-bold">MISSION INITIATED</span>
+                    <h2 class="text-4xl font-orbitron font-extrabold text-white tracking-tight leading-none md:text-5xl">MARS ODYSSEY</h2>
+                    <p class="text-sm text-gray-300 leading-relaxed max-w-md mx-auto">
+                        Earth is dying. You are our last beacon of survival. A locked cryogenic containment case holds the blueprint to atmospheric restoration. Locate it within the Martian sectors.
+                    </p>
+                </div>
+
+                <div class="flex flex-col items-center space-y-4 mb-12">
+                    <div id="landing-instructions" class="text-xs text-red-400 font-orbitron animate-pulse text-center">
+                        HOLD <kbd class="px-2 py-1 bg-red-950/80 border border-red-500/50 rounded text-white text-[10px]">SPACE</kbd> TO IGNITE LANDING THRUSTERS
+                    </div>
+                    <div class="w-64 h-2 bg-red-950/60 border border-red-900/40 rounded-full overflow-hidden">
+                        <div id="thruster-charge" class="h-full bg-red-500 transition-all duration-100" style="width: 0%"></div>
+                    </div>
+                    <button id="btn-start-landing" class="px-8 py-3 bg-red-600 hover:bg-red-500 font-orbitron font-bold rounded-xl shadow-lg shadow-red-500/20 text-white transition-all transform hover:scale-105 active:scale-95 text-sm uppercase tracking-wider">
+                        Initiate Landing Sequence
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dialogue Overlay (NPC interactions) -->
+            <div id="dialogue-box" class="absolute bottom-6 left-6 right-6 md:left-12 md:right-12 bg-[#1a0805]/95 backdrop-blur-md p-5 rounded-2xl border border-red-700/50 z-20 shadow-2xl transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-none flex flex-col md:flex-row items-center md:items-start space-y-3 md:space-y-0 md:space-x-5">
+                <div class="w-16 h-16 rounded-xl border-2 border-red-500/60 flex-shrink-0 bg-[#3d130a] flex items-center justify-center font-orbitron text-2xl" id="dialogue-avatar">
+                    🧑‍🚀
+                </div>
+                <div class="flex-grow text-center md:text-left">
+                    <h3 id="dialogue-speaker" class="font-orbitron text-sm font-bold tracking-wider text-red-400 uppercase">ASTRONAUT</h3>
+                    <p id="dialogue-text" class="text-xs md:text-sm text-gray-200 mt-1 leading-relaxed">System diagnostics normal. Beginning search on Martian soil.</p>
+                </div>
+                <button id="btn-dialogue-next" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-xs font-orbitron font-bold rounded-lg transition-all self-end md:self-center">
+                    NEXT
+                </button>
+            </div>
+
+            <!-- Quest Log UI Indicator -->
+            <div id="quest-tracker" class="absolute top-20 left-4 bg-black/75 backdrop-blur-md px-3 py-2 rounded-xl border border-red-950/80 max-w-xs transition-all duration-300 pointer-events-none">
+                <div class="text-[9px] font-orbitron tracking-widest text-red-500 font-bold uppercase">CURRENT OBJECTIVE</div>
+                <div id="quest-desc" class="text-xs text-gray-200 font-medium mt-0.5">Explore Outpost Ares-V for clues.</div>
+            </div>
+
+            <!-- Inside House Overlay (Interior Exploration Screen) -->
+            <div id="screen-interior" class="absolute inset-0 bg-[#0e0403]/98 z-15 flex flex-col items-center justify-center p-6 hidden">
+                <div class="max-w-md w-full bg-[#1e0a05]/90 border border-red-900/40 p-6 rounded-2xl text-center shadow-2xl relative">
+                    <!-- Close Interior Button -->
+                    <button id="btn-exit-interior" class="absolute top-4 right-4 text-red-400 hover:text-red-300 bg-red-950/40 hover:bg-red-900/40 p-2 rounded-full border border-red-500/20 transition-all">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
+                    </button>
+                    <div class="text-3xl mb-3" id="interior-emoji">🏠</div>
+                    <h3 id="interior-title" class="font-orbitron text-lg font-bold text-red-400 uppercase tracking-wider">LABORATORY POD-01</h3>
+                    <p id="interior-desc" class="text-xs text-gray-400 mt-2 leading-relaxed">A high-tech research facility. Dust particles filter slowly through atmospheric scrubbers.</p>
+                    
+                    <!-- Interactive Interior Objects list -->
+                    <div id="interior-options" class="mt-6 space-y-3">
+                        <!-- Dynamically filled with interactive items -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        
+        <!-- Touch & Mobile Overlay Controls -->
+        <div id="mobile-controls" class="p-4 bg-[#0e0403] border-t border-red-950/60 flex justify-between items-center md:hidden pointer-events-auto">
+            <!-- Left Side: D-Pad / Horizontal Movement -->
+            <div class="flex space-x-3">
+                <button id="ctrl-left" class="w-14 h-14 bg-red-950/60 active:bg-red-700/40 rounded-xl flex items-center justify-center border border-red-900/40 text-red-400 active:text-white transform transition-transform active:scale-95">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" /></svg>
+                </button>
+                <button id="ctrl-right" class="w-14 h-14 bg-red-950/60 active:bg-red-700/40 rounded-xl flex items-center justify-center border border-red-900/40 text-red-400 active:text-white transform transition-transform active:scale-95">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" /></svg>
+                </button>
+            </div>
+
+            <!-- Center Action: Interact / Climb -->
+            <div class="flex flex-col items-center space-y-1">
+                <button id="ctrl-interact" class="px-5 py-3 bg-gradient-to-r from-red-800 to-amber-900 active:from-red-600 active:to-amber-700 rounded-xl flex items-center justify-center border border-red-500/40 text-xs font-orbitron font-bold uppercase text-white shadow-lg shadow-red-950/50 transform transition-all active:scale-90 hidden">
+                    Interact
+                </button>
+                <div class="flex space-x-1">
+                    <button id="ctrl-up" class="w-11 h-11 bg-red-950/30 active:bg-red-700/40 rounded-lg flex items-center justify-center border border-red-900/30 text-red-400 active:text-white text-xs font-bold">▲</button>
+                    <button id="ctrl-down" class="w-11 h-11 bg-red-950/30 active:bg-red-700/40 rounded-lg flex items-center justify-center border border-red-900/30 text-red-400 active:text-white text-xs font-bold">▼</button>
+                </div>
+            </div>
+
+            <!-- Right Side: Jump Button -->
+            <div>
+                <button id="ctrl-jump" class="w-16 h-16 bg-red-600 active:bg-red-500 rounded-full flex items-center justify-center border-2 border-red-400 text-white font-orbitron font-extrabold shadow-lg shadow-red-500/20 transform transition-transform active:scale-90">
+                    JUMP
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    
+    <script>
+        // --- SOUND & SYNTH ENGINE (No external audio file dependencies) ---
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (this.ctx) return;
+                try {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch(e) {
+                    console.error("Audio Context initialization failed", e);
+                }
+            }
+
+            playBeep(freq, type = 'sine', duration = 0.1) {
+                if (!this.enabled || !this.ctx) return;
+                try {
+                    let osc = this.ctx.createOscillator();
+                    let gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            }
+
+            playThruster(intensity = 1.0) {
+                if (!this.enabled || !this.ctx) return;
+                try {
+                    // Quick dynamic generator for a deep white noise thruster roar
+                    let bufferSize = this.ctx.sampleRate * 0.1;
+                    let buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    let data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = Math.random() * 2 - 1;
+                    }
+                    let noise = this.ctx.createBufferSource();
+                    noise.buffer = buffer;
+
+                    let filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(300 + (intensity * 400), this.ctx.currentTime);
+
+                    let gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(intensity * 0.1, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.1);
+
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    noise.start();
+                } catch(e) {}
+            }
+
+            playMartianWind() {
+                // Background environmental hum loop
+                if (!this.enabled || !this.ctx) return;
+                try {
+                    let osc = this.ctx.createOscillator();
+                    let gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(55, this.ctx.currentTime);
+                    // Modulate frequency to simulate wind whistling
+                    osc.frequency.linearRampToValueAtTime(65, this.ctx.currentTime + 3);
+                    osc.frequency.linearRampToValueAtTime(55, this.ctx.currentTime + 6);
+                    gain.gain.setValueAtTime(0.03, this.ctx.currentTime);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    setInterval(() => {
+                        if (!this.enabled || !this.ctx) return;
+                        osc.frequency.linearRampToValueAtTime(55 + Math.random() * 20, this.ctx.currentTime + 2);
+                    }, 4000);
+                } catch(e) {}
+            }
+        }
+
+        const audio = new SoundEngine();
+
+        // --- STREAMING_CHUNK: Designing Game State and Variables... ---
+
+        // Main game system elements
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gameContainer = document.getElementById('game-container');
+
+        // Layout Constants (Retain scale logic for screen adjustment)
+        const BASE_WIDTH = 1024;
+        const BASE_HEIGHT = 576; // standard 16:9 inner ratio
+        let scale = 1;
+
+        // Game flow states: 'landing_init', 'landing_fly', 'landing_finished', 'town_exploration', 'game_completed'
+        let gameState = 'landing_init';
+
+        // Keyboard tracking
+        const keys = {};
+
+        // Game Clock
+        let lastTime = 0;
+        let gameTime = 0;
+
+        // Particle List
+        let particles = [];
+
+        // Dynamic Camera
+        const camera = {
+            x: 0,
+            y: 0,
+            targetX: 0,
+            targetY: 0
+        };
+
+        // Player Astronaut Data
+        const player = {
+            x: 100,
+            y: 450,
+            vx: 0,
+            vy: 0,
+            width: 24,
+            height: 48,
+            speed: 3.5,
+            jumpPower: -10,
+            isGrounded: false,
+            facingRight: true,
+            isClimbing: false,
+            oxygen: 100,
+            animFrame: 0,
+            animTimer: 0
+        };
+
+        // Dynamic Level elements
+        let levels = [];
+        let currentLevelIndex = 0;
+        let activeHouse = null;
+
+        // Inventory & Quest State
+        const questState = {
+            foundKeyCard: false,
+            spokeToScientist: false,
+            spokeToMayor: false,
+            searchedLabPod: false,
+            caseSecured: false,
+            currentTextIndex: 0,
+            currentNpc: null
+        };
+
+        // --- STREAMING_CHUNK: Creating Level Data and Assets... ---
+
+        // Procedural Martian Town Map Design
+        // Layout features tiers and stairs as requested by the user
+        const TOWN_MAP_LEVEL = {
+            platforms: [
+                // Ground Tier (Dusty sand beds & foundations)
+                { x: 0, y: 520, w: 1200, h: 60, type: 'ground' },
+
+                // First Floor Elevates (Stairs connect them)
+                { x: 320, y: 390, w: 320, h: 20, type: 'platform' }, // Mid-tier plaza
+                { x: 740, y: 280, w: 420, h: 20, type: 'platform' }, // High-tier Sector
+
+                // Small connector platforms (Up-and-downs)
+                { x: 100, y: 460, w: 100, h: 10, type: 'platform' },
+                { x: 670, y: 330, w: 80, h: 10, type: 'platform' }
+            ],
+            // Stairwells allowing natural vertical movement
+            stairs: [
+                // Stairwell 1: Connects ground (y=520) to mid-tier (y=390)
+                { xStart: 210, yStart: 520, xEnd: 320, yEnd: 390, steps: 10 },
+                // Stairwell 2: Connects mid-tier (y=390) to higher connector (y=330)
+                { xStart: 620, yStart: 390, xEnd: 670, yEnd: 330, steps: 5 },
+                // Stairwell 3: Connects high connector (y=330) to Sector 2 (y=280)
+                { xStart: 700, yStart: 330, xEnd: 740, yEnd: 280, steps: 4 }
+            ],
+            houses: [
+                {
+                    id: 'lab',
+                    x: 380,
+                    y: 390,
+                    w: 80,
+                    h: 60,
+                    emoji: '🔬',
+                    title: "LABORATORY POD-A1",
+                    color: '#e0f2fe',
+                    description: "Sealed biological unit used to study Mars seed cultivation. Atmospheric scrubbing systems are huming quietly.",
+                    interiorItems: [
+                        { name: "Examine Research Desk", id: "desk", icon: "📁", reward: "case_clue" },
+                        { name: "Check Cryo Containment Tank", id: "cryo_tank", icon: "❄️", reward: "keycard" }
+                    ],
+                    searched: false
+                },
+                {
+                    id: 'mayor_dome',
+                    x: 820,
+                    y: 280,
+                    w: 110,
+                    h: 70,
+                    emoji: '🏛️',
+                    title: "COMMAND CONTROL CAP",
+                    color: '#fee2e2',
+                    description: "Main command center of Ares-V outpost. Tactical screens glow amber, illuminating blueprints of atmospheric engines.",
+                    interiorItems: [
+                        { name: "Access Communication Terminal", id: "comm_terminal", icon: "📡", reward: "coord_clue" },
+                        { name: "Search Supply Safe", id: "safe", icon: "🔐", reward: "rations" }
+                    ],
+                    searched: false
+                },
+                {
+                    id: 'shack',
+                    x: 100,
+                    y: 460,
+                    w: 60,
+                    h: 40,
+                    emoji: '🛠️',
+                    title: "MINER SHACK",
+                    color: '#fef3c7',
+                    description: "A rusty cabin full of geo-drills and orange oxide soil extractors.",
+                    interiorItems: [
+                        { name: "Inspect Tool Locker", id: "locker", icon: "🧰", reward: "battery" }
+                    ],
+                    searched: false
+                }
+            ],
+            npcs: [
+                {
+                    name: "Scientist Bob",
+                    id: "bob",
+                    x: 480,
+                    y: 390,
+                    emoji: "👴",
+                    dialogue: [
+                        "Ares-V is in lockdown. The keycard to access the high command vault was lost inside the Cryo Labs.",
+                        "If you can search the Laboratory pod and recover the security pass, I will program the telemetry coordinates for the Hope Case!"
+                    ]
+                },
+                {
+                    name: "Commander Eva",
+                    id: "eva",
+                    x: 960,
+                    y: 280,
+                    emoji: "👩‍✈️",
+                    dialogue: [
+                        "Astronaut! Earth has sent no messages for 30 cycles. We lost contact with the Atmospheric Probe.",
+                        "Wait... you are searching for the Hope Case? The high-security control room contains the containment lock, but you need a Master Keycard to enter!"
+                    ]
+                }
+            ],
+            goal: {
+                x: 1020,
+                y: 280,
+                w: 60,
+                h: 80,
+                title: "Humanity's Hope Vault",
+                description: "This structural hub requires a Security Keycard."
+            }
+        };
+
+        // --- STREAMING_CHUNK: Building the Landing Cinematic... ---
+
+        // Landing Simulation Physics Setup
+        const lander = {
+            x: BASE_WIDTH / 2,
+            y: 50,
+            vy: 1.5,
+            ay: 0.05,
+            fuel: 100,
+            landed: false,
+            thrusterOn: false
+        };
+
+        function updateLanding(dt) {
+            if (lander.landed) return;
+
+            // Simple lander mechanics
+            if (keys[' '] || lander.thrusterOn) {
+                lander.vy -= 0.12;
+                lander.fuel = Math.max(0, lander.fuel - 0.8);
+                audio.playThruster(0.8);
+                
+                // Thrust particles
+                for (let i = 0; i < 3; i++) {
+                    particles.push({
+                        x: lander.x + (Math.random() * 16 - 8),
+                        y: lander.y + 24,
+                        vx: Math.random() * 2 - 1,
+                        vy: Math.random() * 3 + 2,
+                        size: Math.random() * 6 + 4,
+                        color: `rgba(${220 + Math.random() * 35}, ${100 + Math.random() * 100}, 30, 0.8)`,
+                        life: 30
+                    });
+                }
+            }
+
+            lander.vy += lander.ay;
+            // Terminal velocity
+            lander.vy = Math.min(3.5, Math.max(-2, lander.vy));
+            lander.y += lander.vy;
+
+            // Target Landing Ground Level
+            const landingHeight = 440;
+            if (lander.y >= landingHeight) {
+                lander.y = landingHeight;
+                lander.vy = 0;
+                lander.landed = true;
+                gameState = 'landing_finished';
+                audio.playBeep(220, 'triangle', 0.8);
+                document.getElementById('landing-instructions').innerHTML = "LANDING SUCCESSFUL! DEPLOYING SUIT SYSTEM...";
+                
+                // Massive dust kick-up
+                for (let i = 0; i < 80; i++) {
+                    particles.push({
+                        x: lander.x + (Math.random() * 80 - 40),
+                        y: landingHeight + 20,
+                        vx: Math.random() * 10 - 5,
+                        vy: -(Math.random() * 4 + 1),
+                        size: Math.random() * 8 + 6,
+                        color: 'rgba(210, 80, 45, 0.4)',
+                        life: 80 + Math.random() * 60
+                    });
+                }
+
+                // Smoothly trigger dialog & fade to game
+                setTimeout(() => {
+                    initMainGame();
+                }, 3000);
+            }
+        }
+
+        // --- STREAMING_CHUNK: Developing the Player Physics... ---
+
+        function initMainGame() {
+            gameState = 'town_exploration';
+            document.getElementById('screen-landing').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('screen-landing').style.display = 'none';
+            }, 1000);
+
+            // Position player at capsule landing spot
+            player.x = 240;
+            player.y = 472;
+            audio.playMartianWind();
+            
+            showDialogue("ASTRONAUT", "Surface landing achieved. My scanner indicates local outpost pod units up these platforms. I need to climb up to inspect them.", "🧑‍🚀");
+        }
+
+        function updatePlayer(dt) {
+            // Apply Gravity if not grounded or on stairs
+            let standingOnStairs = checkStairOverlap();
+
+            if (!player.isGrounded && !standingOnStairs) {
+                player.vy += 0.45; // Gravity
+            }
+
+            // Apply horizontal acceleration limits
+            player.vx *= 0.85; // Drag
+
+            // Controller movement logic
+            if (keys['ArrowLeft'] || keys['a'] || keys['LeftActive']) {
+                player.vx = -player.speed;
+                player.facingRight = false;
+                animateRunning();
+            } else if (keys['ArrowRight'] || keys['d'] || keys['RightActive']) {
+                player.vx = player.speed;
+                player.facingRight = true;
+                animateRunning();
+            } else {
+                player.animFrame = 0; // idle
+            }
+
+            player.x += player.vx;
+            
+            // Stairs Navigation Mechanics
+            if (standingOnStairs) {
+                player.vy = 0;
+                // Move astronaut up or down matching stair gradient
+                let targetY = standingOnStairs.yAtX - player.height;
+                // Smooth interpolation for vertical changes on stairs
+                player.y += (targetY - player.y) * 0.4;
+                player.isGrounded = true;
+            } else {
+                player.y += player.vy;
+            }
+
+            // Prevent map boundaries escape
+            if (player.x < 10) player.x = 10;
+            if (player.x > 1180) player.x = 1180;
+
+            // Platform Collision checks
+            player.isGrounded = false;
+            
+            // Do not collide if ascending stairwells to prevent sudden vertical snap back
+            if (!standingOnStairs) {
+                TOWN_MAP_LEVEL.platforms.forEach(plat => {
+                    if (player.x + player.width > plat.x &&
+                        player.x < plat.x + plat.w) {
+                        // Checking falling landing collision
+                        if (player.y + player.height >= plat.y &&
+                            player.y + player.height - player.vy <= plat.y + 12) {
+                            player.y = plat.y - player.height;
+                            player.vy = 0;
+                            player.isGrounded = true;
+                        }
+                    }
+                });
+            }
+
+            // Camera target Tracking
+            camera.targetX = player.x - BASE_WIDTH / 2;
+            camera.targetY = player.y - BASE_HEIGHT / 2 - 50;
+
+            // Clamp camera limits
+            camera.targetX = Math.max(0, Math.min(1200 - BASE_WIDTH, camera.targetX));
+            camera.targetY = Math.max(0, Math.min(600 - BASE_HEIGHT, camera.targetY));
+
+            // Smooth Camera drag lerp
+            camera.x += (camera.targetX - camera.x) * 0.1;
+            camera.y += (camera.targetY - camera.y) * 0.1;
+
+            // Active Quest Updater
+            updateQuestIndicator();
+        }
+
+        // --- STREAMING_CHUNK: Handling Controls and Input... ---
+
+        // Register Keyboard listeners
+        window.addEventListener('keydown', e => {
+            keys[e.key] = true;
+
+            // Trigger action triggers on pressing Space or 'e'
+            if (e.key === 'e' || e.key === 'E') {
+                triggerInteraction();
+            }
+
+            if (e.key === ' ' && (gameState === 'town_exploration' && player.isGrounded)) {
+                player.vy = player.jumpPower;
+                player.isGrounded = false;
+                audio.playBeep(330, 'triangle', 0.15);
+                // Create dust jump rings
+                for (let i = 0; i < 8; i++) {
+                    particles.push({
+                        x: player.x + player.width/2,
+                        y: player.y + player.height,
+                        vx: Math.random() * 4 - 2,
+                        vy: Math.random() * 2 - 1,
+                        size: Math.random() * 4 + 2,
+                        color: 'rgba(210, 80, 45, 0.4)',
+                        life: 20
+                    });
+                }
+            }
+        });
+
+        window.addEventListener('keyup', e => {
+            keys[e.key] = false;
+        });
+
+        // Touch Control Listeners (Dynamic setup)
+        const setupMobileControls = () => {
+            const bindBtn = (id, keyName) => {
+                const btn = document.getElementById(id);
+                if (!btn) return;
+                btn.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    keys[keyName] = true;
+                    // Auto play audio setup on user interaction
+                    audio.init();
+                });
+                btn.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    keys[keyName] = false;
+                });
+            };
+
+            bindBtn('ctrl-left', 'LeftActive');
+            bindBtn('ctrl-right', 'RightActive');
+            
+            // Jump
+            const btnJump = document.getElementById('ctrl-jump');
+            if (btnJump) {
+                btnJump.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    audio.init();
+                    if (gameState === 'town_exploration' && player.isGrounded) {
+                        player.vy = player.jumpPower;
+                        player.isGrounded = false;
+                        audio.playBeep(330, 'triangle', 0.15);
+                    }
+                });
+            }
+
+            // Interact Trigger
+            const btnInteract = document.getElementById('ctrl-interact');
+            if (btnInteract) {
+                btnInteract.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    triggerInteraction();
+                });
+            }
+        };
+
+        // --- STREAMING_CHUNK: Implementing Collision and Stairs... ---
+
+        // Advanced math to verify if the Player overlaps stairs and dynamically calculate vertical anchor offset
+        function checkStairOverlap() {
+            for (let stair of TOWN_MAP_LEVEL.stairs) {
+                // Buffer to detect staircase bounds easily
+                const bufferX = 12;
+                if (player.x + player.width/2 >= stair.xStart - bufferX && 
+                    player.x + player.width/2 <= stair.xEnd + bufferX) {
+                    
+                    // Linear interpolate height depending on where the user is standing horizontally
+                    let segmentRatio = (player.x + player.width/2 - stair.xStart) / (stair.xEnd - stair.xStart);
+                    // clamp ratio 0 to 1
+                    segmentRatio = Math.max(0, Math.min(1, segmentRatio));
+                    
+                    let yAtX = stair.yStart + segmentRatio * (stair.yEnd - stair.yStart);
+                    
+                    // Only snap player to stairs if player is falling down onto the steps area
+                    if (player.y + player.height >= yAtX - 15 && player.y + player.height <= yAtX + 25) {
+                        return { yAtX: yAtX, stair: stair };
+                    }
+                }
+            }
+            return null;
+        }
+
+        // Animate Running frames based on simple timer cycle
+        function animateRunning() {
+            player.animTimer++;
+            if (player.animTimer > 6) {
+                player.animFrame = (player.animFrame + 1) % 4;
+                player.animTimer = 0;
+            }
+        }
+
+        // Update active Quest status objectives dynamically
+        function updateQuestIndicator() {
+            const desc = document.getElementById('quest-desc');
+            if (!desc) return;
+
+            if (questState.caseSecured) {
+                desc.innerText = "SUCCESS! Enter the Vault to bring hope back home.";
+            } else if (questState.foundKeyCard) {
+                desc.innerText = "Access the Hope Case at the high command vault (Far Right).";
+            } else if (questState.spokeToScientist) {
+                desc.innerText = "Search inside Laboratory Pod-A1 for the Keycard.";
+            } else {
+                desc.innerText = "Find clues inside Laboratory Pod or speak to Sector personnel.";
+            }
+
+            // Show touch interaction buttons dynamically on mobile layouts
+            const btnInteract = document.getElementById('ctrl-interact');
+            if (btnInteract) {
+                let nearby = getNearbyInteraction();
+                if (nearby) {
+                    btnInteract.classList.remove('hidden');
+                    btnInteract.innerText = nearby.type.toUpperCase();
+                } else {
+                    btnInteract.classList.add('hidden');
+                }
+            }
+        }
+
+        // --- STREAMING_CHUNK: Creating Interactive Houses and NPCs... ---
+
+        // Check if player is near any interactive element (NPC or House Doors)
+        function getNearbyInteraction() {
+            // Check NPCs
+            for (let npc of TOWN_MAP_LEVEL.npcs) {
+                let dist = Math.abs((player.x + player.width/2) - npc.x);
+                if (dist < 40 && Math.abs((player.y + player.height) - npc.y) < 50) {
+                    return { type: 'talk', target: npc };
+                }
+            }
+
+            // Check Houses
+            for (let house of TOWN_MAP_LEVEL.houses) {
+                let doorX = house.x + house.w / 2;
+                let dist = Math.abs((player.x + player.width/2) - doorX);
+                // Verify vertical proximity to ensure player doesn't trigger from wrong floor
+                if (dist < 45 && Math.abs((player.y + player.height) - house.y) < 20) {
+                    return { type: 'enter', target: house };
+                }
+            }
+
+            // Check Goal Vault
+            let goal = TOWN_MAP_LEVEL.goal;
+            let goalX = goal.x + goal.w/2;
+            let distToGoal = Math.abs((player.x + player.width/2) - goalX);
+            if (distToGoal < 50 && Math.abs((player.y + player.height) - goal.y) < 20) {
+                return { type: 'vault', target: goal };
+            }
+
+            return null;
+        }
+
+        function triggerInteraction() {
+            let action = getNearbyInteraction();
+            if (!action) return;
+
+            audio.init();
+
+            if (action.type === 'talk') {
+                const npc = action.target;
+                questState.currentNpc = npc;
+                questState.currentTextIndex = 0;
+                
+                // Set special logic triggers when speaking
+                if (npc.id === 'bob') questState.spokeToScientist = true;
+                if (npc.id === 'eva') questState.spokeToMayor = true;
+
+                showDialogue(npc.name, npc.dialogue[0], npc.emoji);
+            } 
+            else if (action.type === 'enter') {
+                enterHouse(action.target);
+            }
+            else if (action.type === 'vault') {
+                if (questState.foundKeyCard) {
+                    questState.caseSecured = true;
+                    gameState = 'game_completed';
+                    audio.playBeep(440, 'sine', 1.0);
+                    showDialogue("COMMUNICATION SYSTEM", "ACCESS GRANTED. The Hope Containment Case has been secured! Rocket engines fueling... Humanity has a future.", "🧬");
+                } else {
+                    showDialogue("SECURITY SYSTEM", "SECURED AREA LOCKDOWN. Cryogenic level permissions required. Master Keycard not detected.", "🚨");
+                }
+            }
+        }
+
+        // Inside Dome House exploration mechanism
+        function enterHouse(house) {
+            activeHouse = house;
+            
+            const screen = document.getElementById('screen-interior');
+            document.getElementById('interior-title').innerText = house.title;
+            document.getElementById('interior-desc').innerText = house.description;
+            document.getElementById('interior-emoji').innerText = house.emoji;
+
+            // Generate Action buttons within DOM container dynamically
+            const container = document.getElementById('interior-options');
+            container.innerHTML = '';
+
+            house.interiorItems.forEach(item => {
+                let btn = document.createElement('button');
+                btn.className = "w-full py-3 px-4 bg-red-950/80 hover:bg-red-900/80 border border-red-500/30 rounded-xl text-left text-xs font-semibold text-gray-200 hover:text-white flex items-center space-x-3 transition-all";
+                
+                // Add indicator if already acquired
+                let acquiredText = "";
+                if (item.id === 'cryo_tank' && questState.foundKeyCard) {
+                    acquiredText = " (CLEARED)";
+                }
+
+                btn.innerHTML = `<span class="text-lg">${item.icon}</span> <span>${item.name}${acquiredText}</span>`;
+                
+                btn.onclick = () => {
+                    handleInteriorInteract(item);
+                };
+                container.appendChild(btn);
+            });
+
+            screen.classList.remove('hidden');
+            audio.playBeep(260, 'square', 0.1);
+        }
+
+        function handleInteriorInteract(item) {
+            audio.init();
+            if (item.id === 'cryo_tank') {
+                if (questState.spokeToScientist) {
+                    if (!questState.foundKeyCard) {
+                        questState.foundKeyCard = true;
+                        audio.playBeep(520, 'sine', 0.4);
+                        showDialogue("COMPUTER TERMINAL", "Security Keycard bypass complete! Cryo Lab clearance key obtained.", "💳");
+                        // Close interior
+                        document.getElementById('screen-interior').classList.add('hidden');
+                    } else {
+                        showDialogue("COMPUTER TERMINAL", "The container is empty. You already secured the Security Keycard.", "❄️");
+                    }
+                } else {
+                    showDialogue("SECURITY HUB", "LOCKED. Authorization terminal inactive. Speak to Chief Scientist Bob first.", "🔒");
+                }
+            } else if (item.id === 'desk') {
+                showDialogue("RESEARCH NOTE", "'Hope Case containment coordinates locked at eastern Vault. Sector Mayor holds override instructions.'", "📁");
+            } else {
+                showDialogue("CONTAINER STORAGE", "Secured resources inside dome structures are locked by outpost solar nodes.", "📦");
+            }
+        }
+
+        // --- STREAMING_CHUNK: Game Loop and Render Pipeline... ---
+
+        // Setup rendering structures
+        function drawBackground() {
+            // Draw gradient sky representational of Mars environment
+            let grad = ctx.createLinearGradient(0, 0, 0, BASE_HEIGHT);
+            grad.addColorStop(0, '#0f0504');
+            grad.addColorStop(0.5, '#2c0d06');
+            grad.addColorStop(1, '#1c0502');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
+
+            // Draw moons (Phobos & Deimos)
+            ctx.fillStyle = 'rgba(230, 200, 190, 0.25)';
+            ctx.beginPath();
+            ctx.arc(180, 100, 14, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(180, 150, 140, 0.15)';
+            ctx.beginPath();
+            ctx.arc(340, 160, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Distant Martian mountain ridges
+            ctx.fillStyle = '#240a05';
+            ctx.beginPath();
+            ctx.moveTo(0, BASE_HEIGHT);
+            ctx.lineTo(150, 380);
+            ctx.lineTo(400, 480);
+            ctx.lineTo(650, 360);
+            ctx.lineTo(900, 460);
+            ctx.lineTo(1100, 320);
+            ctx.lineTo(1200, BASE_HEIGHT);
+            ctx.fill();
+        }
+
+        function drawLander() {
+            // Drawn specifically during cinematic phase
+            ctx.save();
+            ctx.translate(lander.x, lander.y);
+
+            // Capsule thruster flame visual
+            if (keys[' '] || lander.thrusterOn) {
+                let flameSize = Math.random() * 20 + 20;
+                let flameGrad = ctx.createLinearGradient(0, 16, 0, 16 + flameSize);
+                flameGrad.addColorStop(0, '#ffff00');
+                flameGrad.addColorStop(0.4, '#ff7700');
+                flameGrad.addColorStop(1, 'rgba(255, 0, 0, 0)');
+                ctx.fillStyle = flameGrad;
+                ctx.beginPath();
+                ctx.moveTo(-10, 16);
+                ctx.lineTo(0, 16 + flameSize);
+                ctx.lineTo(10, 16);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // High-tech Lander pod drawing
+            ctx.fillStyle = '#64748b'; // Metallic gray hull
+            ctx.beginPath();
+            ctx.moveTo(-16, 16);
+            ctx.lineTo(16, 16);
+            ctx.lineTo(24, 0);
+            ctx.lineTo(12, -16);
+            ctx.lineTo(-12, -16);
+            ctx.lineTo(-24, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            // Landing legs
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 3;
+            // Left leg
+            ctx.beginPath();
+            ctx.moveTo(-16, 10);
+            ctx.lineTo(-28, 24);
+            ctx.stroke();
+            // Right leg
+            ctx.beginPath();
+            ctx.moveTo(16, 10);
+            ctx.lineTo(28, 24);
+            ctx.stroke();
+
+            // Pod window
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(0, -2, 6, 0, Math.PI*2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawLevel() {
+            ctx.save();
+            // Implement active Camera translate
+            ctx.translate(-camera.x, -camera.y);
+
+            // Platform renderings
+            TOWN_MAP_LEVEL.platforms.forEach(plat => {
+                ctx.fillStyle = plat.type === 'ground' ? '#451a03' : '#311005';
+                ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+
+                // Add nice structural highlight lines at the top of platform
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(plat.x, plat.y);
+                ctx.lineTo(plat.x + plat.w, plat.y);
+                ctx.stroke();
+            });
+
+            // Stairwell stairs drawing block
+            TOWN_MAP_LEVEL.stairs.forEach(stair => {
+                ctx.fillStyle = '#3f1c06';
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 2.5;
+
+                // Step coordinates calculation loops
+                for (let i = 0; i < stair.steps; i++) {
+                    let ratio = i / stair.steps;
+                    let nextRatio = (i + 1) / stair.steps;
+                    
+                    let x1 = stair.xStart + ratio * (stair.xEnd - stair.xStart);
+                    let y1 = stair.yStart + ratio * (stair.yEnd - stair.yStart);
+                    
+                    let x2 = stair.xStart + nextRatio * (stair.xEnd - stair.xStart);
+                    let y2 = stair.yStart + nextRatio * (stair.yEnd - stair.yStart);
+
+                    // Step box
+                    ctx.fillRect(x1, y2, x2 - x1, stair.yStart - y2);
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y2);
+                    ctx.lineTo(x2, y2);
+                    ctx.lineTo(x2, y1);
+                    ctx.stroke();
+                }
+            });
+
+            // Outpost structures Dome drawing
+            TOWN_MAP_LEVEL.houses.forEach(house => {
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.15)';
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 2;
+
+                // Transparent Glass Dome Cap
+                ctx.beginPath();
+                ctx.arc(house.x + house.w/2, house.y, house.w/2, Math.PI, 0);
+                ctx.fill();
+                ctx.stroke();
+
+                // House Base Structure
+                ctx.fillStyle = '#1c0502';
+                ctx.fillRect(house.x, house.y - 12, house.w, 12);
+                ctx.strokeStyle = '#f87171';
+                ctx.strokeRect(house.x, house.y - 12, house.w, 12);
+
+                // Airlock door
+                ctx.fillStyle = '#7f1d1d';
+                ctx.fillRect(house.x + house.w/2 - 10, house.y - 20, 20, 20);
+                ctx.strokeRect(house.x + house.w/2 - 10, house.y - 20, 20, 20);
+
+                // House emoji labels
+                ctx.fillStyle = '#fff';
+                ctx.font = '16px Arial';
+                ctx.fillText(house.emoji, house.x + house.w/2 - 8, house.y - 25);
+            });
+
+            // Draw NPCs
+            TOWN_MAP_LEVEL.npcs.forEach(npc => {
+                ctx.font = '22px Arial';
+                ctx.fillText(npc.emoji, npc.x - 11, npc.y - 5);
+                
+                // Active conversational bubble indicator
+                let dist = Math.abs((player.x + player.width/2) - npc.x);
+                if (dist < 40) {
+                    ctx.fillStyle = 'rgba(239, 68, 68, 0.9)';
+                    ctx.font = 'bold 9px Orbitron';
+                    ctx.fillText("[E] TALK", npc.x - 20, npc.y - 35);
+                }
+            });
+
+            // Draw Vault Goal (Rescue Capsule)
+            let goal = TOWN_MAP_LEVEL.goal;
+            ctx.fillStyle = '#450a0a';
+            ctx.fillRect(goal.x, goal.y - goal.h, goal.w, goal.h);
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(goal.x, goal.y - goal.h, goal.w, goal.h);
+
+            // Vault glowing cores
+            let pulse = Math.abs(Math.sin(gameTime * 0.05));
+            ctx.fillStyle = `rgba(239, 68, 68, ${0.3 + pulse * 0.4})`;
+            ctx.fillRect(goal.x + 10, goal.y - goal.h + 20, goal.w - 20, 15);
+
+            ctx.fillStyle = '#fff';
+            ctx.font = '11px Orbitron';
+            ctx.fillText("VAULT", goal.x + 10, goal.y - goal.h + 12);
+
+            // Draw Player Astronaut
+            drawPlayerAstronaut();
+
+            ctx.restore();
+        }
+
+        function drawPlayerAstronaut() {
+            ctx.save();
+            ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
+            
+            // Flip horizontal axis depending on character walking direction
+            if (!player.facingRight) {
+                ctx.scale(-1, 1);
+            }
+
+            // Draw standard sci-fi white spacesuit
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.fillStyle = '#f8fafc';
+
+            // Legs
+            let walkOffset = Math.sin(player.animFrame * Math.PI / 2) * 5;
+            ctx.fillRect(-8, 10, 5, 14 + (player.animFrame % 2 ? 2 : 0));
+            ctx.fillRect(3, 10, 5, 14 - (player.animFrame % 2 ? 2 : 0));
+
+            // Suit Body torso
+            ctx.fillRect(-10, -12, 20, 24);
+            
+            // Suit Details (Life support back unit)
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(-14, -10, 4, 18);
+
+            // Helmet head sphere
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(0, -20, 9, 0, Math.PI*2);
+            ctx.fill();
+
+            // Helmet visor (Shining gold glass)
+            ctx.fillStyle = '#eab308';
+            ctx.beginPath();
+            ctx.arc(4, -20, 6, -Math.PI/2, Math.PI/2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawParticles() {
+            ctx.save();
+            if (gameState !== 'landing_init' && gameState !== 'landing_fly' && gameState !== 'landing_finished') {
+                ctx.translate(-camera.x, -camera.y);
+            }
+
+            // Draw and run lifecycle ticks for active particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * (p.life / 100), 0, Math.PI*2);
+                ctx.fill();
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+            ctx.restore();
+        }
+
+        // Environment Sandstorm Overlay logic
+        function drawSandstorm() {
+            // Generate minor orange dust particles randomly
+            if (Math.random() < 0.2) {
+                particles.push({
+                    x: Math.random() * BASE_WIDTH + (gameState === 'town_exploration' ? camera.x : 0),
+                    y: Math.random() * BASE_HEIGHT,
+                    vx: -(2 + Math.random() * 3),
+                    vy: 0.5 + Math.random() * 1,
+                    size: Math.random() * 3 + 1,
+                    color: 'rgba(210, 80, 45, 0.25)',
+                    life: 120
+                });
+            }
+        }
+
+        // --- STREAMING_CHUNK: Constructing HUD and Dialogues... ---
+
+        // Dialog handling system
+        function showDialogue(speaker, text, avatar = "🧑‍🚀") {
+            const box = document.getElementById('dialogue-box');
+            document.getElementById('dialogue-speaker').innerText = speaker;
+            document.getElementById('dialogue-text').innerText = text;
+            document.getElementById('dialogue-avatar').innerText = avatar;
+
+            box.classList.remove('pointer-events-none', 'opacity-0', 'translate-y-2');
+            box.classList.add('opacity-100', 'translate-y-0');
+        }
+
+        document.getElementById('btn-dialogue-next').addEventListener('click', () => {
+            const box = document.getElementById('dialogue-box');
+            audio.init();
+
+            // If speaking to an NPC who has multiple dialogues
+            if (questState.currentNpc) {
+                questState.currentTextIndex++;
+                if (questState.currentTextIndex < questState.currentNpc.dialogue.length) {
+                    document.getElementById('dialogue-text').innerText = questState.currentNpc.dialogue[questState.currentTextIndex];
+                    return;
+                }
+            }
+
+            // Reset dialog UI state
+            box.classList.add('pointer-events-none', 'opacity-0', 'translate-y-2');
+            box.classList.remove('opacity-100', 'translate-y-0');
+            questState.currentNpc = null;
+        });
+
+        // Exit Interior overlay callback
+        document.getElementById('btn-exit-interior').addEventListener('click', () => {
+            document.getElementById('screen-interior').classList.add('hidden');
+            activeHouse = null;
+        });
+
+        // Restart click handler
+        document.getElementById('btn-restart').addEventListener('click', () => {
+            location.reload();
+        });
+
+        // Start button trigger for cinematic lander
+        document.getElementById('btn-start-landing').addEventListener('click', () => {
+            audio.init();
+            gameState = 'landing_fly';
+            document.getElementById('btn-start-landing').style.display = 'none';
+        });
+
+        // On-screen thruster controller for mobile devices
+        const gameInstructions = document.getElementById('landing-instructions');
+        window.addEventListener('touchstart', (e) => {
+            if (gameState === 'landing_fly') {
+                lander.thrusterOn = true;
+                audio.init();
+            }
+        });
+        window.addEventListener('touchend', (e) => {
+            if (gameState === 'landing_fly') {
+                lander.thrusterOn = false;
+            }
+        });
+
+        // Audio toggle panel switch
+        document.getElementById('btn-audio').addEventListener('click', () => {
+            audio.enabled = !audio.enabled;
+            if (audio.enabled) {
+                audio.init();
+                document.getElementById('svg-audio-on').classList.remove('hidden');
+                document.getElementById('svg-audio-off').classList.add('hidden');
+            } else {
+                document.getElementById('svg-audio-on').classList.add('hidden');
+                document.getElementById('svg-audio-off').classList.remove('hidden');
+            }
+        });
+
+        // --- MASTER SYSTEM LOOP ---
+        function loop(timestamp) {
+            let dt = timestamp - lastTime;
+            lastTime = timestamp;
+            gameTime++;
+
+            // Handle Aspect Ratio Scaling & Resizing dynamic calculations
+            const width = gameContainer.clientWidth;
+            const height = gameContainer.clientHeight;
+            
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
+                // Calculate appropriate responsive render scale
+                scale = Math.min(width / BASE_WIDTH, height / BASE_HEIGHT);
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Scale the game drawings to match the dynamic viewport calculations
+            ctx.save();
+            ctx.scale(scale, scale);
+
+            // Cinematic Stage or Platform Stage controller
+            if (gameState === 'landing_init' || gameState === 'landing_fly' || gameState === 'landing_finished') {
+                drawBackground();
+                drawSandstorm();
+                drawLander();
+                drawParticles();
+                updateLanding(dt);
+            } else {
+                // Main platform exploration map loop
+                updatePlayer(dt);
+ 
+                drawSandstorm();
+                drawLevel();
+                drawParticles();
+            }
+
+            ctx.restore();
+            requestAnimationFrame(loop);
+        }
+
+        // Start game loop initialization trigger on window load
+        window.onload = function() {
+            requestAnimationFrame(loop);
+            setupMobileControls();
+        };
+
+    </script>
+</body>
+</html>
