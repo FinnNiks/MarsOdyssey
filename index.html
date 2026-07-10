@@ -454,7 +454,8 @@
                         vy: Math.random() * 3 + 2,
                         size: Math.random() * 6 + 4,
                         color: `rgba(${220 + Math.random() * 35}, ${100 + Math.random() * 100}, 30, 0.8)`,
-                        life: 30
+                        life: 30,
+                        maxLife: 30
                     });
                 }
             }
@@ -476,6 +477,7 @@
                 
                 // Massive dust kick-up
                 for (let i = 0; i < 80; i++) {
+                    let particleLife = 80 + Math.random() * 60;
                     particles.push({
                         x: lander.x + (Math.random() * 80 - 40),
                         y: landingHeight + 20,
@@ -483,7 +485,8 @@
                         vy: -(Math.random() * 4 + 1),
                         size: Math.random() * 8 + 6,
                         color: 'rgba(210, 80, 45, 0.4)',
-                        life: 80 + Math.random() * 60
+                        life: particleLife,
+                        maxLife: particleLife
                     });
                 }
 
@@ -603,6 +606,7 @@
                 player.vy = player.jumpPower;
                 player.isGrounded = false;
                 audio.playBeep(330, 'triangle', 0.15);
+                
                 // Create dust jump rings
                 for (let i = 0; i < 8; i++) {
                     particles.push({
@@ -612,7 +616,8 @@
                         vy: Math.random() * 2 - 1,
                         size: Math.random() * 4 + 2,
                         color: 'rgba(210, 80, 45, 0.4)',
-                        life: 20
+                        life: 20,
+                        maxLife: 20
                     });
                 }
             }
@@ -944,6 +949,88 @@
             ctx.restore();
         }
 
+        function drawPlayerAstronaut() {
+            ctx.save();
+            const cx = player.x + player.width / 2;
+            const cy = player.y + player.height / 2;
+            ctx.translate(cx, cy);
+
+            if (!player.facingRight) {
+                ctx.scale(-1, 1);
+            }
+
+            // Draw Oxygen Tank (Backpack)
+            ctx.fillStyle = '#64748b';
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.rect(-15, -10, 6, 20);
+            ctx.fill();
+            ctx.stroke();
+
+            // Draw Suit Torso
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.rect(-8, -6, 16, 18);
+            ctx.fill();
+            ctx.stroke();
+
+            // Arm (Back)
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.rect(-11, -5, 4, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            // Legs (Walking animation check)
+            let leftOffset = 0;
+            let rightOffset = 0;
+            if (player.vx !== 0) {
+                leftOffset = Math.sin(gameTime * 0.25) * 4;
+                rightOffset = -Math.sin(gameTime * 0.25) * 4;
+            }
+
+            // Left Leg
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.rect(-7, 12, 5, 10 + leftOffset);
+            ctx.fill();
+            ctx.stroke();
+
+            // Right Leg
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.rect(2, 12, 5, 10 + rightOffset);
+            ctx.fill();
+            ctx.stroke();
+
+            // Arm (Front)
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.rect(6, -5, 4, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            // Helmet
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(0, -14, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Visor (reflective glass)
+            let visorGrad = ctx.createLinearGradient(-2, -18, 8, -10);
+            visorGrad.addColorStop(0, '#0f172a');
+            visorGrad.addColorStop(1, '#38bdf8');
+            ctx.fillStyle = visorGrad;
+            ctx.beginPath();
+            ctx.arc(3, -14, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
         function drawLevel() {
             ctx.save();
             // Implement active Camera translate
@@ -1057,47 +1144,6 @@
             ctx.restore();
         }
 
-        function drawPlayerAstronaut() {
-            ctx.save();
-            ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
-            
-            // Flip horizontal axis depending on character walking direction
-            if (!player.facingRight) {
-                ctx.scale(-1, 1);
-            }
-
-            // Draw standard sci-fi white spacesuit
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.fillStyle = '#f8fafc';
-
-            // Legs
-            let walkOffset = Math.sin(player.animFrame * Math.PI / 2) * 5;
-            ctx.fillRect(-8, 10, 5, 14 + (player.animFrame % 2 ? 2 : 0));
-            ctx.fillRect(3, 10, 5, 14 - (player.animFrame % 2 ? 2 : 0));
-
-            // Suit Body torso
-            ctx.fillRect(-10, -12, 20, 24);
-            
-            // Suit Details (Life support back unit)
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(-14, -10, 4, 18);
-
-            // Helmet head sphere
-            ctx.fillStyle = '#f8fafc';
-            ctx.beginPath();
-            ctx.arc(0, -20, 9, 0, Math.PI*2);
-            ctx.fill();
-
-            // Helmet visor (Shining gold glass)
-            ctx.fillStyle = '#eab308';
-            ctx.beginPath();
-            ctx.arc(4, -20, 6, -Math.PI/2, Math.PI/2);
-            ctx.fill();
-
-            ctx.restore();
-        }
-
         function drawParticles() {
             ctx.save();
             if (gameState !== 'landing_init' && gameState !== 'landing_fly' && gameState !== 'landing_finished') {
@@ -1111,10 +1157,16 @@
                 p.y += p.vy;
                 p.life--;
 
-                ctx.fillStyle = p.color;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.size * (p.life / 100), 0, Math.PI*2);
-                ctx.fill();
+                // Safeguard math to prevent negative radius sizes
+                let maxL = p.maxLife || 100;
+                let radius = Math.max(0, p.size * (p.life / maxL));
+
+                if (radius > 0) {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
 
                 if (p.life <= 0) {
                     particles.splice(i, 1);
@@ -1123,7 +1175,6 @@
             ctx.restore();
         }
 
-        // Environment Sandstorm Overlay logic
         function drawSandstorm() {
             // Generate minor orange dust particles randomly
             if (Math.random() < 0.2) {
@@ -1134,7 +1185,8 @@
                     vy: 0.5 + Math.random() * 1,
                     size: Math.random() * 3 + 1,
                     color: 'rgba(210, 80, 45, 0.25)',
-                    life: 120
+                    life: 120,
+                    maxLife: 120
                 });
             }
         }
@@ -1249,7 +1301,7 @@
             } else {
                 // Main platform exploration map loop
                 updatePlayer(dt);
- 
+                drawBackground();
                 drawSandstorm();
                 drawLevel();
                 drawParticles();
